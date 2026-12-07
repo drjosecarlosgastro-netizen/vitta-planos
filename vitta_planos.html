@@ -8100,6 +8100,7 @@ async function lqCarregar(){
     if(r.error)throw r.error;
     _lqData=r.data||[];
   }catch(e){_lqData=[];toast('Erro ao carregar leads: '+e.message,'error');}
+  await lqCarregarLinks();
   lqBuild();
 }
 
@@ -8109,7 +8110,7 @@ function lqFiltrados(){
   var b=_lqF.busca.toLowerCase();
   return _lqData.filter(function(l){
     if(desde&&new Date(l.criado_em)<desde)return false;
-    if(_lqF.origem&&l.origem!==_lqF.origem)return false;
+    if(_lqF.origem&&lqChaveLead(l)!==_lqF.origem)return false;
     if(_lqF.perfil&&(l.perfil_divulgacao||'')!==_lqF.perfil)return false;
     if(_lqF.pub&&(l.publicacao||'')!==_lqF.pub)return false;
     if(_lqF.canal&&(l.canal||'')!==_lqF.canal)return false;
@@ -8160,7 +8161,7 @@ function lqHtmlLista(){
 
   // Filtros
   var perOp=[['1','Hoje'],['7','7 dias'],['30','30 dias'],['90','90 dias'],['tudo','Tudo']];
-  var oriOp=[['','Todos os e-books']].concat(lqDistintos('origem').map(function(o){var q=lqQuizPorOrigem(o);return [o,q?q.nome:o];}));
+  var oriOp=[['','Todos os destinos']].concat(_lqData.map(lqChaveLead).filter(function(o,i,a){return o&&a.indexOf(o)===i;}).sort().map(function(o){var q=lqDest(o);return [o,q?q.nome:o];}));
   var perfOp=[['','Todos os perfis']].concat(lqDistintos('perfil_divulgacao').map(function(p){return [p,lqPerfilNome(p)];}));
   var pubOp=[['','Todas as publicações']].concat(lqDistintos('publicacao').map(function(p){return [p,p];}));
   var canOp=[['','Todos os canais']].concat(lqDistintos('canal').map(function(p){return [p,lqCanalNome(p)];}));
@@ -8174,8 +8175,8 @@ function lqHtmlLista(){
   // De onde vieram (perfil x publicacao x canal)
   var grupos={};
   lista.forEach(function(l){
-    var k=(l.perfil_divulgacao||'')+'|'+(l.publicacao||'')+'|'+(l.canal||'')+'|'+(l.origem||'');
-    if(!grupos[k])grupos[k]={perfil:l.perfil_divulgacao,pub:l.publicacao,canal:l.canal,origem:l.origem,n:0,ult:l.criado_em};
+    var k=(l.perfil_divulgacao||'')+'|'+(l.publicacao||'')+'|'+(l.canal||'')+'|'+lqChaveLead(l);
+    if(!grupos[k])grupos[k]={perfil:l.perfil_divulgacao,pub:l.publicacao,canal:l.canal,origem:lqChaveLead(l),n:0,ult:l.criado_em};
     grupos[k].n++;if(l.criado_em>grupos[k].ult)grupos[k].ult=l.criado_em;
   });
   var gl=Object.keys(grupos).map(function(k){return grupos[k];}).sort(function(a,b){return b.n-a.n;});
@@ -8187,13 +8188,13 @@ function lqHtmlLista(){
   h+='<div class="card" style="flex:2;min-width:340px;margin:0;overflow-x:auto"><div style="font-weight:700;font-size:14px;margin-bottom:8px">De onde vieram</div>';
   if(!gl.length)h+='<div style="font-size:13px;color:var(--text-muted)">Nenhum lead no filtro atual.</div>';
   else{
-    h+='<table style="width:100%;border-collapse:collapse"><tr><th style="'+th+'">Perfil</th><th style="'+th+'">Publicação</th><th style="'+th+'">Canal</th><th style="'+th+'">E-book</th><th style="'+th+';text-align:right">Leads</th><th style="'+th+'">Último</th></tr>';
-    gl.forEach(function(g){var q=lqQuizPorOrigem(g.origem);h+='<tr><td style="'+td+'">'+lqEsc(lqPerfilNome(g.perfil))+'</td><td style="'+td+'">'+lqEsc(g.pub||'-')+'</td><td style="'+td+'">'+lqEsc(lqCanalNome(g.canal))+'</td><td style="'+td+'">'+lqEsc(q?q.nome:g.origem)+'</td><td style="'+td+';text-align:right;font-weight:700">'+g.n+'</td><td style="'+td+';color:var(--text-muted);font-size:12px">'+lqDataHora(g.ult)+'</td></tr>';});
+    h+='<table style="width:100%;border-collapse:collapse"><tr><th style="'+th+'">Perfil</th><th style="'+th+'">Publicação</th><th style="'+th+'">Canal</th><th style="'+th+'">Destino</th><th style="'+th+';text-align:right">Leads</th><th style="'+th+'">Último</th></tr>';
+    gl.forEach(function(g){var q=lqDest(g.origem);h+='<tr><td style="'+td+'">'+lqEsc(lqPerfilNome(g.perfil))+'</td><td style="'+td+'">'+lqEsc(g.pub||'-')+'</td><td style="'+td+'">'+lqEsc(lqCanalNome(g.canal))+'</td><td style="'+td+'">'+lqEsc(q?q.nome:g.origem)+'</td><td style="'+td+';text-align:right;font-weight:700">'+g.n+'</td><td style="'+td+';color:var(--text-muted);font-size:12px">'+lqDataHora(g.ult)+'</td></tr>';});
     h+='</table>';
   }
   h+='</div>';
   var maxR=Math.max(1,resCont.A,resCont.B,resCont.C,resCont.D,resCont.E);
-  var qRef=lqQuizPorOrigem(_lqF.origem);if(!qRef||!qRef.perfis||!qRef.perfis.A)qRef=LQ_QUIZZES.estufamento;
+  var qRef=lqDest(_lqF.origem);if(!qRef||!qRef.perfis||!qRef.perfis.A)qRef=LQ_QUIZZES.estufamento;
   h+='<div class="card" style="flex:1;min-width:260px;margin:0"><div style="font-weight:700;font-size:14px;margin-bottom:8px">Perfil predominante</div>';
   ['A','B','C','D','E'].forEach(function(L){h+='<div style="display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12px"><b style="width:14px;color:var(--tidal)">'+L+'</b><span style="width:150px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+lqEsc(qRef.perfis[L])+'</span><div style="flex:1;height:8px;background:var(--border-light);border-radius:99px;overflow:hidden"><div style="height:100%;width:'+(resCont[L]/maxR*100)+'%;background:var(--tidal)"></div></div><span style="width:26px;text-align:right;font-weight:600">'+resCont[L]+'</span></div>';});
   h+='</div></div>';
@@ -8203,7 +8204,7 @@ function lqHtmlLista(){
   h+='<tr><th style="'+th+'">Data</th><th style="'+th+'">Nome</th><th style="'+th+'">Contato</th><th style="'+th+'">Perfil / Publicação</th><th style="'+th+'">Resultado</th><th style="'+th+'">Status</th><th style="'+th+'"></th></tr>';
   if(!lista.length)h+='<tr><td colspan="7" style="'+td+';color:var(--text-muted);padding:20px">Nenhum lead encontrado.</td></tr>';
   lista.forEach(function(l){
-    var q=lqQuizPorOrigem(l.origem);
+    var q=lqDest(lqChaveLead(l));
     var res=(l.resultado_perfil||'-');
     var resNome=q&&l.resultado_perfil?(l.resultado_perfil.split('+').map(function(x){return q.perfis[x]||x;}).join(' + ')):'';
     if(q&&q.tipo==='whatsapp'){res='Agendamento';resNome='Quer agendar consulta';}
@@ -8215,7 +8216,7 @@ function lqHtmlLista(){
     h+='<td style="'+td+';white-space:nowrap;font-size:12px">'+lqDataHora(l.criado_em)+'</td>';
     h+='<td style="'+td+';font-weight:600">'+lqEsc(l.nome||'(sem nome)')+(l.lead_crm_id?'<div style="font-size:10px;color:var(--tidal);font-weight:600">NO CRM</div>':'')+'</td>';
     h+='<td style="'+td+';font-size:12px">'+lqEsc(l.email)+'<br>'+(wa?'<a href="'+wa+'" target="_blank" rel="noopener" style="color:var(--tidal);font-weight:600;text-decoration:none">'+lqEsc(l.whatsapp)+'</a>':'')+'</td>';
-    h+='<td style="'+td+';font-size:12px">'+lqEsc(lqPerfilNome(l.perfil_divulgacao))+'<br><span style="color:var(--text-muted)">'+lqEsc(l.publicacao||'-')+' · '+lqEsc(lqCanalNome(l.canal))+'</span></td>';
+    h+='<td style="'+td+';font-size:12px">'+lqEsc(lqPerfilNome(l.perfil_divulgacao))+'<br><span style="color:var(--text-muted)">'+lqEsc(l.publicacao||'-')+' · '+lqEsc(lqCanalNome(l.canal))+'</span>'+(q&&q.link?'<br><span style="color:var(--tidal);font-weight:600">'+lqEsc(q.nome)+'</span>':'')+'</td>';
     h+='<td style="'+td+';font-size:12px"><b>'+lqEsc(res)+'</b><br><span style="color:var(--text-muted)">'+lqEsc(resNome)+'</span></td>';
     h+='<td style="'+td+'">'+stSel+'</td>';
     h+='<td style="'+td+';white-space:nowrap"><button class="btn btn-sm" style="border:1px solid var(--border);background:#fff" onclick="lqVer(\''+l.id+'\')">Ver</button> ';
@@ -8237,14 +8238,14 @@ async function lqStatus(id,st){
 
 function lqVer(id){
   var l=_lqData.find(function(x){return x.id===id;});if(!l)return;
-  var q=lqQuizPorOrigem(l.origem);
+  var q=lqDest(lqChaveLead(l));
   var linha=function(k,v){return '<div style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--border-light);font-size:13px"><div style="width:140px;color:var(--text-muted);flex-shrink:0">'+k+'</div><div style="flex:1;word-break:break-word">'+v+'</div></div>';};
   var h='<div style="padding:4px;max-width:620px">';
   h+='<div style="font-size:17px;font-weight:700;margin-bottom:12px">'+lqEsc(l.nome||'(sem nome)')+'</div>';
   h+=linha('Recebido em',lqDataHora(l.criado_em));
   h+=linha('E-mail',lqEsc(l.email));
   h+=linha('WhatsApp',l.whatsapp?'<a href="https://wa.me/'+encodeURIComponent(l.whatsapp)+'" target="_blank" rel="noopener" style="color:var(--tidal);font-weight:600">'+lqEsc(l.whatsapp)+'</a>':'-');
-  h+=linha('E-book',lqEsc(q?q.nome:l.origem));
+  h+=linha('Destino',lqEsc(q?q.nome:l.origem));
   h+=linha('Perfil de divulgação',lqEsc(lqPerfilNome(l.perfil_divulgacao)));
   h+=linha('Publicação',lqEsc(l.publicacao||'-'));
   h+=linha('Canal',lqEsc(lqCanalNome(l.canal)));
@@ -8285,9 +8286,9 @@ async function lqExcluir(id){
 // Copia o lead para o funil do CRM (planos_leads) e marca o vinculo
 async function lqEnviarCrm(id){
   var l=_lqData.find(function(x){return x.id===id;});if(!l)return;
-  var q=lqQuizPorOrigem(l.origem);
+  var q=lqDest(lqChaveLead(l));
   var resNome=q&&l.resultado_perfil?l.resultado_perfil.split('+').map(function(x){return q.perfis[x]||x;}).join(' + '):(l.resultado_perfil||'-');
-  var obs=(q&&q.tipo==='whatsapp')?('Lead do QR code do curso (quer agendar consulta). Divulga\u00e7\u00e3o: '):('Lead do e-book "'+(q?q.nome:l.origem)+'" (quiz). Resultado: '+(l.resultado_perfil||'-')+' - '+resNome+'. Divulga\u00e7\u00e3o: ');
+  var obs=(q&&q.tipo==='whatsapp')?('Lead do '+(q.link?'link "'+q.nome+'"':'QR code do curso')+' (quer agendar consulta). Divulga\u00e7\u00e3o: '):('Lead do '+(q&&q.link?'link':'e-book')+' "'+(q?q.nome:l.origem)+'" (quiz). Resultado: '+(l.resultado_perfil||'-')+' - '+resNome+'. Divulga\u00e7\u00e3o: ');
   obs+=''+lqPerfilNome(l.perfil_divulgacao)+' / '+(l.publicacao||'-')+' / '+lqCanalNome(l.canal)+'.';
   var medico=l.perfil_divulgacao==='drabruna'?'Dra. Bruna':'Dr. José Carlos';
   var data={nome:l.nome||l.email,telefone:l.whatsapp,email:l.email,origem:'Instagram',canal_marketing:'Instagram',medico_interesse:medico,observacao:obs,status:'novo',created_at:new Date().toISOString()};
@@ -8304,12 +8305,78 @@ async function lqEnviarCrm(id){
 
 function lqExportCsv(){
   var lista=lqFiltrados();
-  var cols=['criado_em','nome','email','whatsapp','origem','perfil_divulgacao','publicacao','canal','utm_source','utm_medium','utm_campaign','utm_content','resultado_perfil','resposta_1','resposta_2','resposta_3','resposta_4','resposta_5','resposta_6','resposta_7','resposta_8','resposta_9','resposta_10','status','observacao','consentimento_lgpd'];
+  var cols=['criado_em','nome','email','whatsapp','origem','perfil_divulgacao','publicacao','canal','utm_source','utm_medium','utm_campaign','utm_content','resultado_perfil','resposta_1','resposta_2','resposta_3','resposta_4','resposta_5','resposta_6','resposta_7','resposta_8','resposta_9','resposta_10','status','observacao','consentimento_lgpd','destino'];
   var cel=function(v){v=(v===null||v===undefined)?'':String(v);return '"'+v.replace(/"/g,'""')+'"';};
   var linhas=[cols.join(';')];
-  lista.forEach(function(l){linhas.push(cols.map(function(k){return cel(k==='criado_em'?lqDataHora(l[k]):l[k]);}).join(';'));});
+  lista.forEach(function(l){linhas.push(cols.map(function(k){return cel(k==='criado_em'?lqDataHora(l[k]):(k==='destino'?(lqDest(lqChaveLead(l))||{nome:l.origem}).nome:l[k]));}).join(';'));});
   var blob=new Blob(['﻿'+linhas.join('\r\n')],{type:'text/csv;charset=utf-8'});
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='leads_ebook_'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+}
+
+// ---------------- Links com nome proprio (tabela leads_quiz_links) ----------------
+// Cada link usa um destino existente (base) e se identifica no lead por utm_campaign=slug.
+var _lqLinks=[],_lqLinksErro='',_lqNovo=false;
+async function lqCarregarLinks(){
+  try{
+    var r=await lqSb().from('leads_quiz_links').select('*').order('criado_em',{ascending:true});
+    if(r.error)throw r.error;
+    _lqLinks=r.data||[];_lqLinksErro='';
+  }catch(e){_lqLinks=[];_lqLinksErro=e.message||'erro';console.error('leads_quiz_links:',e);}
+}
+function lqLink(slug){return slug?(_lqLinks.find(function(x){return x.slug===slug;})||null):null;}
+function lqDestLink(k){var b=LQ_QUIZZES[k.base]||{};return Object.assign({},b,{nome:k.nome,link:k.slug,baseKey:k.base,canalPadrao:'',pubPadrao:k.slug});}
+function lqDest(chave){
+  if((chave||'').indexOf('link:')===0){var k=lqLink(chave.slice(5));return k?lqDestLink(k):null;}
+  return LQ_QUIZZES[chave]||lqQuizPorOrigem(chave);
+}
+function lqChaveLead(l){var k=lqLink(l.utm_campaign);return k&&LQ_QUIZZES[k.base]&&LQ_QUIZZES[k.base].origem===l.origem?'link:'+k.slug:(l.origem||'');}
+function lqDica(d){return d&&d.tipo==='whatsapp'?'A pessoa preenche nome e WhatsApp (o lead cai aqui) e em seguida abre a conversa com a secretária, com a mensagem de agendamento pronta.':'A pessoa responde o quiz do e-book e vê o resultado na hora.';}
+function lqHtmlNovo(inp,lab){
+  var h='<div style="border:1.5px solid var(--tidal);border-radius:10px;padding:2px 14px 14px;margin-top:10px">';
+  h+='<label style="'+lab+'" for="lq-novo-nome">Nome do novo link / QR code</label><input id="lq-novo-nome" maxlength="80" placeholder="ex.: Palestra Alphaville" onkeydown="if(event.key===\'Enter\')lqCriarLink()" style="'+inp+'">';
+  h+='<label style="'+lab+'" for="lq-novo-base">O que abre quando a pessoa escaneia</label><select id="lq-novo-base" style="'+inp+'">';
+  Object.keys(LQ_QUIZZES).forEach(function(k){var q=LQ_QUIZZES[k];h+='<option value="'+k+'">'+lqEsc(q.tipo==='whatsapp'?'Cadastro e WhatsApp da secretária':'Quiz: '+q.nome)+'</option>';});
+  h+='</select><div style="display:flex;gap:8px;margin-top:12px"><button id="lq-novo-btn" class="btn btn-sm btn-primary" onclick="lqCriarLink()">Criar</button><button class="btn btn-sm" style="border:1px solid var(--border);background:#fff" onclick="_lqNovo=false;lqBuild()">Cancelar</button></div></div>';
+  return h;
+}
+async function lqCriarLink(){
+  var btn=document.getElementById('lq-novo-btn');if(btn.disabled)return;
+  var nome=document.getElementById('lq-novo-nome').value.trim().replace(/\s+/g,' '),base=document.getElementById('lq-novo-base').value;
+  var raiz=lqSlug(nome,30).replace(/^[-_.]+|[-_.]+$/g,'');
+  if(nome.length<2||!raiz){toast('Informe o nome do novo link','error');return;}
+  if(_lqLinks.some(function(x){return x.ativo&&x.nome.toLowerCase()===nome.toLowerCase();})){toast('Já existe um link com esse nome','error');return;}
+  btn.disabled=true;
+  await lqCarregarLinks();
+  if(_lqLinksErro){btn.disabled=false;toast('Não foi possível criar. Confira se o links_qrcode.sql foi rodado no Supabase. ('+_lqLinksErro+')','error');return;}
+  var slug=raiz,n=2;while(lqLink(slug))slug=raiz+'-'+(n++);
+  try{
+    var r=await lqSb().from('leads_quiz_links').insert({slug:slug,nome:nome,base:base}).select();
+    if(r.error)throw r.error;
+    _lqLinks.push(r.data[0]);
+    _lqQr.q='link:'+slug;_lqQr.pub=slug;_lqNovo=false;
+    toast('Link criado','success');lqBuild();
+  }catch(e){btn.disabled=false;toast('Erro ao criar link: '+e.message,'error');}
+}
+async function lqSalvarLink(slug,dados,msg){
+  try{
+    var r=await lqSb().from('leads_quiz_links').update(dados).eq('slug',slug).select();
+    if(r.error)throw r.error;
+    if(!r.data||!r.data.length)throw new Error('link não encontrado');
+    Object.assign(lqLink(slug),r.data[0]);
+    if(!r.data[0].ativo)_lqQr={q:'estufamento',p:_lqQr.p,pub:'ebook-v1',c:'qr_ebook'};
+    toast(msg,'success');lqBuild();
+  }catch(e){toast('Erro ao salvar: '+e.message,'error');}
+}
+function lqRenomearLink(){
+  var k=lqLink(_lqQr.q.slice(5));if(!k)return;
+  var nome=prompt('Novo nome (o QR code já impresso continua valendo):',k.nome);if(nome===null)return;
+  nome=nome.trim().replace(/\s+/g,' ').slice(0,80);
+  if(nome.length<2){toast('Informe o nome do link','error');return;}
+  lqSalvarLink(k.slug,{nome:nome},'Nome atualizado');
+}
+function lqRemoverLink(){
+  var k=lqLink(_lqQr.q.slice(5));if(!k)return;
+  if(confirm('Remover "'+k.nome+'" da lista? O QR code já divulgado continua funcionando e os leads são mantidos.'))lqSalvarLink(k.slug,{ativo:false},'Link removido da lista');
 }
 
 // ---------------- Gerador de QR code / link rastreavel ----------------
@@ -8323,9 +8390,12 @@ function lqHtmlQr(){
   h+='<div style="font-size:12px;color:var(--text-muted);margin-top:4px">Todos os leads caem nesta mesma lista. O link guarda as etiquetas de origem (perfil, canal e publicação) junto com cada lead.</div>';
   h+='<label style="'+lab+'">Destino (e-book / quiz ou agendamento)</label><select id="lq-qr-q" onchange="lqTrocarDestino()" style="'+inp+'">';
   Object.keys(LQ_QUIZZES).forEach(function(k){h+='<option value="'+k+'"'+(k===_lqQr.q?' selected':'')+'>'+lqEsc(LQ_QUIZZES[k].nome)+'</option>';});
-  h+='</select>';
-  var _dq=LQ_QUIZZES[_lqQr.q]||{};
-  h+='<div id="lq-qr-dica" style="font-size:11px;color:var(--text-muted);margin-top:6px">'+(_dq.tipo==='whatsapp'?'A pessoa preenche nome e WhatsApp (o lead cai aqui) e em seguida abre a conversa com a secret\u00e1ria, com a mensagem de agendamento pronta.':'A pessoa responde o quiz do e-book e v\u00ea o resultado na hora.')+'</div>';
+  _lqLinks.forEach(function(k){if(k.ativo&&LQ_QUIZZES[k.base])h+='<option value="link:'+lqEsc(k.slug)+'"'+('link:'+k.slug===_lqQr.q?' selected':'')+'>'+lqEsc(k.nome)+'</option>';});
+  h+='<option value="__novo">+ Criar novo link / QR code...</option></select>';
+  var _dq=lqDest(_lqQr.q)||{};
+  h+='<div id="lq-qr-dica" style="font-size:11px;color:var(--text-muted);margin-top:6px">'+lqDica(_dq)+'</div>';
+  if(_dq.link&&!_lqNovo){var bl='background:none;border:0;padding:0;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer;color:';h+='<div style="display:flex;gap:14px;margin-top:8px"><button style="'+bl+'var(--tidal)" onclick="lqRenomearLink()">Renomear</button><button style="'+bl+'var(--text-muted)" onclick="lqRemoverLink()">Remover da lista</button></div>';}
+  if(_lqNovo)h+=lqHtmlNovo(inp,lab);
   h+='<label style="'+lab+'">Perfil que vai divulgar</label><select id="lq-qr-p" onchange="lqAtualizarQr()" style="'+inp+'">';
   Object.keys(LQ_PERFIS).forEach(function(k){h+='<option value="'+k+'"'+(k===_lqQr.p?' selected':'')+'>'+lqEsc(LQ_PERFIS[k].nome)+'</option>';});
   h+='</select>';
@@ -8350,21 +8420,23 @@ function lqHtmlQr(){
 }
 // Ao trocar o destino, sugere canal e publicacao padrao daquele destino
 function lqTrocarDestino(){
-  var d=LQ_QUIZZES[document.getElementById('lq-qr-q').value]||{};
-  if(d.canalPadrao)document.getElementById('lq-qr-c').value=d.canalPadrao;
-  if(d.pubPadrao)document.getElementById('lq-qr-pub').value=d.pubPadrao;
-  var dica=document.getElementById('lq-qr-dica');
-  if(dica)dica.textContent=d.tipo==='whatsapp'?'A pessoa preenche nome e WhatsApp (o lead cai aqui) e em seguida abre a conversa com a secret\u00e1ria, com a mensagem de agendamento pronta.':'A pessoa responde o quiz do e-book e v\u00ea o resultado na hora.';
-  lqAtualizarQr();
+  var v=document.getElementById('lq-qr-q').value;
+  if(v==='__novo'){_lqNovo=true;lqBuild();document.getElementById('lq-novo-nome').focus();return;}
+  var d=lqDest(v)||{};
+  _lqNovo=false;_lqQr.q=v;
+  if(d.canalPadrao)_lqQr.c=d.canalPadrao;
+  if(d.pubPadrao)_lqQr.pub=d.pubPadrao;
+  lqBuild();
 }
 function lqMontarUrl(){
   var q=document.getElementById('lq-qr-q').value,p=document.getElementById('lq-qr-p').value,c=document.getElementById('lq-qr-c').value;
   var pub=lqSlug(document.getElementById('lq-qr-pub').value,60);
   _lqQr={q:q,p:p,pub:pub,c:c};
-  var dest=LQ_QUIZZES[q]||{};
-  var url=dest.url?(dest.url+'?p='+encodeURIComponent(p)):(LQ_QUIZ_URL+'?q='+encodeURIComponent(q)+'&p='+encodeURIComponent(p));
+  var dest=lqDest(q)||{};
+  var url=dest.url?(dest.url+'?p='+encodeURIComponent(p)):(LQ_QUIZ_URL+'?q='+encodeURIComponent(dest.baseKey||q)+'&p='+encodeURIComponent(p));
   if(pub)url+='&pub='+encodeURIComponent(pub);
   url+='&c='+encodeURIComponent(c);
+  if(dest.link)url+='&utm_campaign='+encodeURIComponent(dest.link);
   return url;
 }
 function lqQrMatriz(url){var qr=qrcode(0,'M');qr.addData(url);qr.make();return qr;}
@@ -8380,7 +8452,7 @@ function lqAtualizarQr(){
   document.getElementById('lq-qr-prev').innerHTML=lqQrSvg(url);
 }
 function lqCopiarUrl(){var el=document.getElementById('lq-qr-url');el.select();try{navigator.clipboard.writeText(el.value);}catch(e){document.execCommand('copy');}toast('Link copiado','success');}
-function lqNomeArquivo(){return 'qr_'+_lqQr.q+'_'+_lqQr.p+'_'+(_lqQr.pub||'geral')+'_'+_lqQr.c;}
+function lqNomeArquivo(){var k=_lqQr.q.replace('link:',''),pb=_lqQr.pub||'geral';return 'qr_'+k+'_'+_lqQr.p+(pb===k?'':'_'+pb)+'_'+_lqQr.c;}
 function lqBaixarSvg(){
   var url=lqMontarUrl();
   var blob=new Blob([lqQrSvg(url)],{type:'image/svg+xml'});
@@ -8402,7 +8474,7 @@ function lqBaixarPng(moldura){
   for(var r=0;r<n;r++){for(var c=0;c<n;c++){if(qr.isDark(r,c))x.fillRect(ox+c*cell,oy+r*cell,cell,cell);}}
   if(moldura){
     x.textAlign='center';x.fillStyle='#35322E';x.font='600 54px "DM Sans", sans-serif';
-    x.fillText((LQ_QUIZZES[_lqQr.q]&&LQ_QUIZZES[_lqQr.q].legenda)||'Fa\u00e7a o quiz e descubra seu perfil',W/2,oy+real+95);
+    x.fillText((lqDest(_lqQr.q)||{}).legenda||'Fa\u00e7a o quiz e descubra seu perfil',W/2,oy+real+95);
     x.fillStyle='#6E8B63';x.font='500 34px "DM Sans", sans-serif';
     x.fillText('Aponte a câmera do celular',W/2,oy+real+150);
   }
