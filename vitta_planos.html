@@ -8360,8 +8360,8 @@ async function lqCriarLink(){
     var r=await lqSb().from('leads_quiz_links').insert(novo).select();
     if(r.error)throw r.error;
     _lqLinks.push(r.data[0]);
-    lqUsarDestino('link:'+slug);_lqNovo=false;
-    toast('Link criado','success');lqBuild();
+    lqUsarDestino('link:'+slug);_lqNovo=true;
+    toast('"'+nome+'" criado. O QR code j\u00e1 pode ser baixado.','success');lqBuild();
   }catch(e){btn.disabled=false;toast('Erro ao criar link. Confira se o links_qrcode_v2.sql foi rodado no Supabase. ('+e.message+')','error');}
 }
 async function lqSalvarLink(slug,dados,msg){
@@ -8451,13 +8451,13 @@ function lqHtmlQr(){
   h+='<div class="card" style="flex:1;min-width:300px;max-width:440px;margin:0">';
   h+='<div style="font-weight:700;font-size:14px">Novo link / QR code rastreável</div>';
   h+='<div style="font-size:12px;color:var(--text-muted);margin-top:4px">Todos os leads caem nesta mesma lista. O link guarda as etiquetas de origem (perfil, canal e publicação) junto com cada lead.</div>';
-  h+='<label style="'+lab+'">Destino (e-book / quiz ou agendamento)</label><select id="lq-qr-q" onchange="lqTrocarDestino()" style="'+inp+'">';
+  h+=_lqNovo?lqHtmlNovo(inp,lab):'<button class="btn btn-sm btn-primary" style="margin-top:12px" onclick="lqAbrirNovo()">+ Criar novo QR code</button>';
+  h+='<label style="'+lab+(_lqNovo?';margin-top:18px':'')+'">Destino (e-book / quiz ou agendamento)</label><select id="lq-qr-q" onchange="lqTrocarDestino()" style="'+inp+'">';
   vis.forEach(function(v){h+='<option value="'+lqEsc(v)+'"'+(v===_lqQr.q?' selected':'')+'>'+lqEsc(lqDest(v).nome)+'</option>';});
   h+='<option value="__novo">+ Criar novo link / QR code...</option></select>';
   var _dq=lqDest(_lqQr.q)||{};
   h+='<div id="lq-qr-dica" style="font-size:11px;color:var(--text-muted);margin-top:6px;word-break:break-word">'+(_lqQr.q?lqEsc(lqDica(_dq)):'')+'</div>';
-  if(_lqQr.q&&!_lqNovo){var bl='background:none;border:0;padding:0;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer;color:';h+='<div style="display:flex;gap:14px;margin-top:8px">'+(_dq.link?'<button style="'+bl+'var(--tidal)" onclick="lqRenomearLink()">Renomear</button>':'')+'<button style="'+bl+'#dc2626" onclick="lqApagarLink(_lqQr.q,false)">Apagar</button></div>';}
-  if(_lqNovo)h+=lqHtmlNovo(inp,lab);
+  if(_lqQr.q){var bl='background:none;border:0;padding:0;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer;color:';h+='<div style="display:flex;gap:14px;margin-top:8px">'+(_dq.link?'<button style="'+bl+'var(--tidal)" onclick="lqRenomearLink()">Renomear</button>':'')+'<button style="'+bl+'#dc2626" onclick="lqApagarLink(_lqQr.q,false)">Apagar</button></div>';}
   if(_lqQr.q&&_dq.tipo!=='externo'){
   h+='<label style="'+lab+'">Perfil que vai divulgar</label><select id="lq-qr-p" onchange="lqAtualizarQr()" style="'+inp+'">';
   Object.keys(LQ_PERFIS).forEach(function(k){h+='<option value="'+k+'"'+(k===_lqQr.p?' selected':'')+'>'+lqEsc(LQ_PERFIS[k].nome)+'</option>';});
@@ -8473,6 +8473,7 @@ function lqHtmlQr(){
   h+='</div>';
   if(!_lqQr.q)return h+'</div>'+lqHtmlMeusLinks();
   h+='<div class="card" style="flex:1;min-width:300px;max-width:420px;margin:0;text-align:center">';
+  h+='<div style="font-size:14px;font-weight:700;margin-bottom:4px;word-break:break-word">'+lqEsc(_dq.nome)+'</div>';
   h+='<div id="lq-qr-prev" style="display:inline-block;width:100%;max-width:320px"></div>';
   h+='<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">';
   h+='<button class="btn btn-sm btn-primary" onclick="lqBaixarPng(true)">Baixar PNG com moldura</button>';
@@ -8484,9 +8485,10 @@ function lqHtmlQr(){
   return h;
 }
 // Ao trocar o destino, sugere canal e publicacao padrao daquele destino
+function lqAbrirNovo(){_lqNovo=true;lqBuild();document.getElementById('lq-novo-nome').focus();}
 function lqTrocarDestino(){
   var v=document.getElementById('lq-qr-q').value;
-  if(v==='__novo'){_lqNovo=true;lqBuild();document.getElementById('lq-novo-nome').focus();return;}
+  if(v==='__novo'){lqAbrirNovo();return;}
   _lqNovo=false;lqUsarDestino(v);
   lqBuild();
 }
