@@ -110,7 +110,9 @@ function erro(msg){var e=document.getElementById('err');e.textContent=msg;e.styl
 function normalizaWhats(v){var d=(v||'').replace(/\D/g,'');if(d.length===10||d.length===11)d='55'+d;return d;}
 
 function linkWhats(nome){
-  var origem=PERFIL&&PERFIL.nome?'pelo curso '+(PERFIL.nome.indexOf('Dra.')===0?'da ':'do ')+PERFIL.nome:'pelo curso';
+  // Links criados no gerador (utm_campaign) podem ser de palestra, evento etc., não só do curso
+  var via=qs.get('utm_campaign')?'pela divulgação':'pelo curso';
+  var origem=PERFIL&&PERFIL.nome?via+' '+(PERFIL.nome.indexOf('Dra.')===0?'da ':'do ')+PERFIL.nome:via;
   var msg='Olá! Meu nome é '+nome+'. Vim '+origem+' e gostaria de agendar uma consulta.';
   return 'https://wa.me/'+WHATSAPP_SECRETARIA+'?text='+encodeURIComponent(msg);
 }

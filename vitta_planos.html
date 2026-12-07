@@ -8324,19 +8324,23 @@ async function lqCarregarLinks(){
   }catch(e){_lqLinks=[];_lqLinksErro=e.message||'erro';console.error('leads_quiz_links:',e);}
 }
 function lqLink(slug){return slug?(_lqLinks.find(function(x){return x.slug===slug;})||null):null;}
-function lqDestLink(k){var b=LQ_QUIZZES[k.base]||{};return Object.assign({},b,{nome:k.nome,link:k.slug,baseKey:k.base,canalPadrao:'',pubPadrao:k.slug});}
+function lqDestLink(k){
+  if(k.base==='externo')return {tipoOk:!!k.url,tipo:'externo',externo:k.url,nome:k.nome,link:k.slug,legenda:k.nome,perfis:{}};
+  var b=LQ_QUIZZES[k.base]||{};return Object.assign({},b,{tipoOk:!!LQ_QUIZZES[k.base],nome:k.nome,link:k.slug,baseKey:k.base,canalPadrao:'',pubPadrao:k.slug});}
 function lqDest(chave){
   if((chave||'').indexOf('link:')===0){var k=lqLink(chave.slice(5));return k?lqDestLink(k):null;}
   return LQ_QUIZZES[chave]||lqQuizPorOrigem(chave);
 }
 function lqChaveLead(l){var k=lqLink(l.utm_campaign);return k&&LQ_QUIZZES[k.base]&&LQ_QUIZZES[k.base].origem===l.origem?'link:'+k.slug:(l.origem||'');}
-function lqDica(d){return d&&d.tipo==='whatsapp'?'A pessoa preenche nome e WhatsApp (o lead cai aqui) e em seguida abre a conversa com a secretária, com a mensagem de agendamento pronta.':'A pessoa responde o quiz do e-book e vê o resultado na hora.';}
+function lqDica(d){if(d&&d.tipo==='externo')return 'O QR code abre direto: '+d.externo+' . Quem escaneia n\u00e3o passa pelo cadastro, ent\u00e3o n\u00e3o entra na lista de leads.';return d&&d.tipo==='whatsapp'?'A pessoa preenche nome e WhatsApp (o lead cai aqui) e em seguida abre a conversa com a secretária, com a mensagem de agendamento pronta.':'A pessoa responde o quiz do e-book e vê o resultado na hora.';}
 function lqHtmlNovo(inp,lab){
   var h='<div style="border:1.5px solid var(--tidal);border-radius:10px;padding:2px 14px 14px;margin-top:10px">';
   h+='<label style="'+lab+'" for="lq-novo-nome">Nome do novo link / QR code</label><input id="lq-novo-nome" maxlength="80" placeholder="ex.: Palestra Alphaville" onkeydown="if(event.key===\'Enter\')lqCriarLink()" style="'+inp+'">';
-  h+='<label style="'+lab+'" for="lq-novo-base">O que abre quando a pessoa escaneia</label><select id="lq-novo-base" style="'+inp+'">';
+  h+='<label style="'+lab+'" for="lq-novo-base">O que abre quando a pessoa escaneia</label><select id="lq-novo-base" onchange="document.getElementById(\'lq-novo-ext\').style.display=this.value===\'externo\'?\'block\':\'none\'" style="'+inp+'">';
   Object.keys(LQ_QUIZZES).forEach(function(k){var q=LQ_QUIZZES[k];h+='<option value="'+k+'">'+lqEsc(q.tipo==='whatsapp'?'Cadastro e WhatsApp da secretária':'Quiz: '+q.nome)+'</option>';});
-  h+='</select><div style="display:flex;gap:8px;margin-top:12px"><button id="lq-novo-btn" class="btn btn-sm btn-primary" onclick="lqCriarLink()">Criar</button><button class="btn btn-sm" style="border:1px solid var(--border);background:#fff" onclick="_lqNovo=false;lqBuild()">Cancelar</button></div></div>';
+  h+='<option value="externo">Link externo (qualquer site)</option></select>';
+  h+='<div id="lq-novo-ext" style="display:none"><label style="'+lab+'" for="lq-novo-url">Endere\u00e7o do link externo</label><input id="lq-novo-url" type="url" maxlength="1000" placeholder="https://..." onkeydown="if(event.key===\'Enter\')lqCriarLink()" style="'+inp+'"><div style="font-size:11px;color:var(--text-muted);margin-top:6px">Abre direto o site, sem cadastro: n\u00e3o gera lead aqui.</div></div>';
+  h+='<div style="display:flex;gap:8px;margin-top:12px"><button id="lq-novo-btn" class="btn btn-sm btn-primary" onclick="lqCriarLink()">Criar</button><button class="btn btn-sm" style="border:1px solid var(--border);background:#fff" onclick="_lqNovo=false;lqBuild()">Cancelar</button></div></div>';
   return h;
 }
 async function lqCriarLink(){
@@ -8345,17 +8349,20 @@ async function lqCriarLink(){
   var raiz=lqSlug(nome,30).replace(/^[-_.]+|[-_.]+$/g,'');
   if(nome.length<2||!raiz){toast('Informe o nome do novo link','error');return;}
   if(_lqLinks.some(function(x){return x.ativo&&x.nome.toLowerCase()===nome.toLowerCase();})){toast('Já existe um link com esse nome','error');return;}
+  var ext=base==='externo'?lqUrlExterna(document.getElementById('lq-novo-url').value):'';
+  if(base==='externo'&&!ext){toast('Confira o endere\u00e7o do link externo','error');return;}
   btn.disabled=true;
   await lqCarregarLinks();
-  if(_lqLinksErro){btn.disabled=false;toast('Não foi possível criar. Confira se o links_qrcode.sql foi rodado no Supabase. ('+_lqLinksErro+')','error');return;}
-  var slug=raiz,n=2;while(lqLink(slug))slug=raiz+'-'+(n++);
+  if(_lqLinksErro){btn.disabled=false;toast('Não foi possível criar. Confira se o links_qrcode_v2.sql foi rodado no Supabase. ('+_lqLinksErro+')','error');return;}
+  var slug=raiz,n=2;while(lqLink(slug)||_lqData.some(function(l){return l.utm_campaign===slug;}))slug=raiz+'-'+(n++);
   try{
-    var r=await lqSb().from('leads_quiz_links').insert({slug:slug,nome:nome,base:base}).select();
+    var novo={slug:slug,nome:nome,base:base};if(ext)novo.url=ext;
+    var r=await lqSb().from('leads_quiz_links').insert(novo).select();
     if(r.error)throw r.error;
     _lqLinks.push(r.data[0]);
-    _lqQr.q='link:'+slug;_lqQr.pub=slug;_lqNovo=false;
+    lqUsarDestino('link:'+slug);_lqNovo=false;
     toast('Link criado','success');lqBuild();
-  }catch(e){btn.disabled=false;toast('Erro ao criar link: '+e.message,'error');}
+  }catch(e){btn.disabled=false;toast('Erro ao criar link. Confira se o links_qrcode_v2.sql foi rodado no Supabase. ('+e.message+')','error');}
 }
 async function lqSalvarLink(slug,dados,msg){
   try{
@@ -8363,7 +8370,6 @@ async function lqSalvarLink(slug,dados,msg){
     if(r.error)throw r.error;
     if(!r.data||!r.data.length)throw new Error('link não encontrado');
     Object.assign(lqLink(slug),r.data[0]);
-    if(!r.data[0].ativo)_lqQr={q:'estufamento',p:_lqQr.p,pub:'ebook-v1',c:'qr_ebook'};
     toast(msg,'success');lqBuild();
   }catch(e){toast('Erro ao salvar: '+e.message,'error');}
 }
@@ -8374,14 +8380,71 @@ function lqRenomearLink(){
   if(nome.length<2){toast('Informe o nome do link','error');return;}
   lqSalvarLink(k.slug,{nome:nome},'Nome atualizado');
 }
-function lqRemoverLink(){
-  var k=lqLink(_lqQr.q.slice(5));if(!k)return;
-  if(confirm('Remover "'+k.nome+'" da lista? O QR code já divulgado continua funcionando e os leads são mantidos.'))lqSalvarLink(k.slug,{ativo:false},'Link removido da lista');
+// ---------------- Apagar / restaurar links ----------------
+// Destinos de fabrica (LQ_QUIZZES) sao ocultados por um registro "_oculto.<chave>" com ativo=false.
+function lqOculto(k){var r=lqLink('_oculto.'+k);return !!(r&&!r.ativo);}
+function lqMeusLinks(ativos){
+  var v=Object.keys(LQ_QUIZZES).filter(function(k){return lqOculto(k)!==ativos;});
+  return v.concat(_lqLinks.filter(function(k){return k.slug.indexOf('_oculto.')!==0&&k.ativo===ativos&&lqDestLink(k).tipoOk;}).map(function(k){return 'link:'+k.slug;}));
+}
+function lqUsarDestino(v){
+  var d=lqDest(v)||{};
+  _lqQr.q=v;
+  if(d.canalPadrao)_lqQr.c=d.canalPadrao;
+  if(d.pubPadrao)_lqQr.pub=d.pubPadrao;
+}
+function lqUrlExterna(v){
+  v=(v||'').trim();if(!v||/\s/.test(v))return '';
+  if(!/^[a-z][a-z0-9+.\-]*:\/\//i.test(v))v='https://'+v;
+  try{var u=new URL(v);return /^https?:$/.test(u.protocol)&&u.hostname.indexOf('.')>0&&u.href.length<=1000?u.href:'';}catch(e){return '';}
+}
+function lqHtmlMeusLinks(){
+  var ap=lqMeusLinks(false),bt='border:1px solid var(--border);background:#fff';
+  var linha=function(v,apagado){
+    var d=lqDest(v),a='\''+lqEsc(v)+'\'';
+    var r='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--border-light)"><div style="flex:1;min-width:200px"><div style="font-size:13px;font-weight:600;word-break:break-word">'+lqEsc(d.nome)+'</div><div style="font-size:11px;color:var(--text-muted);word-break:break-all">'+lqEsc(d.tipo==='externo'?'Link externo: '+d.externo:(d.tipo==='whatsapp'?'Cadastro e WhatsApp da secretária':'Quiz do e-book'))+'</div></div>';
+    if(apagado){
+      r+='<button class="btn btn-sm" style="'+bt+'" onclick="lqApagarLink('+a+',true)">Restaurar</button>';
+      if(d.link)r+='<button class="btn btn-sm" style="border:1px solid #fca5a5;color:#dc2626;background:#fff" onclick="lqExcluirLink('+a+')">Excluir de vez</button>';
+    }else r+='<button class="btn btn-sm" style="border:1px solid #fca5a5;color:#dc2626;background:#fff" onclick="lqApagarLink('+a+',false)">Apagar</button>';
+    return r+'</div>';
+  };
+  var h='<div class="card" style="margin:16px 0 0;max-width:876px"><div style="font-weight:700;font-size:14px;margin-bottom:8px">Meus links</div>';
+  var at=lqMeusLinks(true);
+  h+=at.length?at.map(function(v){return linha(v,false);}).join(''):'<div style="font-size:13px;color:var(--text-muted)">Nenhum link na lista.</div>';
+  if(ap.length)h+='<details style="margin-top:10px"'+(_lqVerApagados?' open':'')+' ontoggle="_lqVerApagados=this.open"><summary style="font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;margin-bottom:8px">Apagados ('+ap.length+')</summary>'+ap.map(function(v){return linha(v,true);}).join('')+'</details>';
+  return h+'</div>';
+}
+var _lqVerApagados=false;
+async function lqApagarLink(v,ativo){
+  var d=lqDest(v);if(!d)return;
+  if(!ativo&&!confirm('Apagar "'+d.nome+'" da lista? QR codes já divulgados continuam funcionando e os leads são mantidos.'))return;
+  try{
+    var slug=d.link||'_oculto.'+v,t=lqSb().from('leads_quiz_links');
+    var r=lqLink(slug)?await t.update({ativo:ativo}).eq('slug',slug).select():await t.insert({slug:slug,nome:d.nome,base:v,ativo:ativo}).select();
+    if(r.error)throw r.error;
+    if(!r.data||!r.data.length)throw new Error('link não encontrado');
+    if(lqLink(slug))Object.assign(lqLink(slug),r.data[0]);else _lqLinks.push(r.data[0]);
+    toast(ativo?'Link restaurado':'Link apagado','success');lqBuild();
+  }catch(e){toast('Erro. Confira se o links_qrcode_v2.sql foi rodado no Supabase. ('+e.message+')','error');}
+}
+async function lqExcluirLink(v){
+  var d=lqDest(v);if(!d||!d.link)return;
+  if(!confirm('Excluir "'+d.nome+'" de vez? Não dá para desfazer. Os leads são mantidos, mas deixam de mostrar o nome deste link.'))return;
+  try{
+    var r=await lqSb().from('leads_quiz_links').delete().eq('slug',d.link).select();
+    if(r.error)throw r.error;
+    if(!r.data||!r.data.length)throw new Error('link não encontrado');
+    _lqLinks=_lqLinks.filter(function(x){return x.slug!==d.link;});
+    toast('Link excluído','success');lqBuild();
+  }catch(e){toast('Erro. Confira se o links_qrcode_v2.sql foi rodado no Supabase. ('+e.message+')','error');}
 }
 
 // ---------------- Gerador de QR code / link rastreavel ----------------
 var _lqQr={q:'estufamento',p:'jc',pub:'ebook-v1',c:'qr_ebook'};
 function lqHtmlQr(){
+  var vis=lqMeusLinks(true);
+  if(vis.indexOf(_lqQr.q)<0){if(vis.length)lqUsarDestino(vis.indexOf('estufamento')>=0?'estufamento':vis[0]);else{_lqQr.q='';_lqNovo=true;}}
   var inp='width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:var(--font);box-sizing:border-box;background:#fff';
   var lab='font-size:12px;font-weight:600;display:block;margin:12px 0 4px';
   var h='<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">';
@@ -8389,13 +8452,13 @@ function lqHtmlQr(){
   h+='<div style="font-weight:700;font-size:14px">Novo link / QR code rastreável</div>';
   h+='<div style="font-size:12px;color:var(--text-muted);margin-top:4px">Todos os leads caem nesta mesma lista. O link guarda as etiquetas de origem (perfil, canal e publicação) junto com cada lead.</div>';
   h+='<label style="'+lab+'">Destino (e-book / quiz ou agendamento)</label><select id="lq-qr-q" onchange="lqTrocarDestino()" style="'+inp+'">';
-  Object.keys(LQ_QUIZZES).forEach(function(k){h+='<option value="'+k+'"'+(k===_lqQr.q?' selected':'')+'>'+lqEsc(LQ_QUIZZES[k].nome)+'</option>';});
-  _lqLinks.forEach(function(k){if(k.ativo&&LQ_QUIZZES[k.base])h+='<option value="link:'+lqEsc(k.slug)+'"'+('link:'+k.slug===_lqQr.q?' selected':'')+'>'+lqEsc(k.nome)+'</option>';});
+  vis.forEach(function(v){h+='<option value="'+lqEsc(v)+'"'+(v===_lqQr.q?' selected':'')+'>'+lqEsc(lqDest(v).nome)+'</option>';});
   h+='<option value="__novo">+ Criar novo link / QR code...</option></select>';
   var _dq=lqDest(_lqQr.q)||{};
-  h+='<div id="lq-qr-dica" style="font-size:11px;color:var(--text-muted);margin-top:6px">'+lqDica(_dq)+'</div>';
-  if(_dq.link&&!_lqNovo){var bl='background:none;border:0;padding:0;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer;color:';h+='<div style="display:flex;gap:14px;margin-top:8px"><button style="'+bl+'var(--tidal)" onclick="lqRenomearLink()">Renomear</button><button style="'+bl+'var(--text-muted)" onclick="lqRemoverLink()">Remover da lista</button></div>';}
+  h+='<div id="lq-qr-dica" style="font-size:11px;color:var(--text-muted);margin-top:6px;word-break:break-word">'+(_lqQr.q?lqEsc(lqDica(_dq)):'')+'</div>';
+  if(_lqQr.q&&!_lqNovo){var bl='background:none;border:0;padding:0;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer;color:';h+='<div style="display:flex;gap:14px;margin-top:8px">'+(_dq.link?'<button style="'+bl+'var(--tidal)" onclick="lqRenomearLink()">Renomear</button>':'')+'<button style="'+bl+'#dc2626" onclick="lqApagarLink(_lqQr.q,false)">Apagar</button></div>';}
   if(_lqNovo)h+=lqHtmlNovo(inp,lab);
+  if(_lqQr.q&&_dq.tipo!=='externo'){
   h+='<label style="'+lab+'">Perfil que vai divulgar</label><select id="lq-qr-p" onchange="lqAtualizarQr()" style="'+inp+'">';
   Object.keys(LQ_PERFIS).forEach(function(k){h+='<option value="'+k+'"'+(k===_lqQr.p?' selected':'')+'>'+lqEsc(LQ_PERFIS[k].nome)+'</option>';});
   h+='</select>';
@@ -8405,8 +8468,10 @@ function lqHtmlQr(){
   h+='<label style="'+lab+'">Publicação (identificador curto)</label><input id="lq-qr-pub" value="'+lqEsc(_lqQr.pub)+'" oninput="lqAtualizarQr()" placeholder="ex.: ebook-v1, reels-2026-10-05" style="'+inp+'">';
   var pubs=lqDistintos('publicacao');
   if(pubs.length)h+='<div style="font-size:11px;color:var(--text-muted);margin-top:6px">Já usadas: '+pubs.map(lqEsc).join(', ')+'</div>';
-  h+='<label style="'+lab+'">Link gerado</label><div style="display:flex;gap:6px"><input id="lq-qr-url" readonly style="'+inp+';font-size:11px;color:var(--text-muted)"><button class="btn btn-sm btn-primary" onclick="lqCopiarUrl()">Copiar</button></div>';
+  }
+  if(_lqQr.q)h+='<label style="'+lab+'">Link gerado</label><div style="display:flex;gap:6px"><input id="lq-qr-url" readonly style="'+inp+';font-size:11px;color:var(--text-muted)"><button class="btn btn-sm btn-primary" onclick="lqCopiarUrl()">Copiar</button></div>';
   h+='</div>';
+  if(!_lqQr.q)return h+'</div>'+lqHtmlMeusLinks();
   h+='<div class="card" style="flex:1;min-width:300px;max-width:420px;margin:0;text-align:center">';
   h+='<div id="lq-qr-prev" style="display:inline-block;width:100%;max-width:320px"></div>';
   h+='<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">';
@@ -8415,20 +8480,18 @@ function lqHtmlQr(){
   h+='<button class="btn btn-sm" style="border:1px solid var(--border);background:#fff" onclick="lqBaixarSvg()">SVG só QR</button>';
   h+='</div>';
   h+='<div style="font-size:11px;color:var(--text-muted);margin-top:10px">Teste sempre com a câmera do celular antes de publicar.</div>';
-  h+='</div></div>';
+  h+='</div></div>'+lqHtmlMeusLinks();
   return h;
 }
 // Ao trocar o destino, sugere canal e publicacao padrao daquele destino
 function lqTrocarDestino(){
   var v=document.getElementById('lq-qr-q').value;
   if(v==='__novo'){_lqNovo=true;lqBuild();document.getElementById('lq-novo-nome').focus();return;}
-  var d=lqDest(v)||{};
-  _lqNovo=false;_lqQr.q=v;
-  if(d.canalPadrao)_lqQr.c=d.canalPadrao;
-  if(d.pubPadrao)_lqQr.pub=d.pubPadrao;
+  _lqNovo=false;lqUsarDestino(v);
   lqBuild();
 }
 function lqMontarUrl(){
+  var ex=lqDest(_lqQr.q);if(ex&&ex.tipo==='externo')return ex.externo;
   var q=document.getElementById('lq-qr-q').value,p=document.getElementById('lq-qr-p').value,c=document.getElementById('lq-qr-c').value;
   var pub=lqSlug(document.getElementById('lq-qr-pub').value,60);
   _lqQr={q:q,p:p,pub:pub,c:c};
@@ -8446,13 +8509,14 @@ function lqQrSvg(url,cor){
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+t+' '+t+'" shape-rendering="crispEdges"><rect width="'+t+'" height="'+t+'" fill="#ffffff"/><path d="'+d+'" fill="'+(cor||'#35322E')+'"/></svg>';
 }
 function lqAtualizarQr(){
+  if(!document.getElementById('lq-qr-prev'))return;
   if(typeof qrcode!=='function'){document.getElementById('lq-qr-prev').innerHTML='<div style="font-size:12px;color:#dc2626">Biblioteca de QR não carregou.</div>';return;}
   var url=lqMontarUrl();
   document.getElementById('lq-qr-url').value=url;
   document.getElementById('lq-qr-prev').innerHTML=lqQrSvg(url);
 }
 function lqCopiarUrl(){var el=document.getElementById('lq-qr-url');el.select();try{navigator.clipboard.writeText(el.value);}catch(e){document.execCommand('copy');}toast('Link copiado','success');}
-function lqNomeArquivo(){var k=_lqQr.q.replace('link:',''),pb=_lqQr.pub||'geral';return 'qr_'+k+'_'+_lqQr.p+(pb===k?'':'_'+pb)+'_'+_lqQr.c;}
+function lqNomeArquivo(){var k=_lqQr.q.replace('link:',''),pb=_lqQr.pub||'geral';if((lqDest(_lqQr.q)||{}).tipo==='externo')return 'qr_'+k;return 'qr_'+k+'_'+_lqQr.p+(pb===k?'':'_'+pb)+'_'+_lqQr.c;}
 function lqBaixarSvg(){
   var url=lqMontarUrl();
   var blob=new Blob([lqQrSvg(url)],{type:'image/svg+xml'});
@@ -8474,7 +8538,7 @@ function lqBaixarPng(moldura){
   for(var r=0;r<n;r++){for(var c=0;c<n;c++){if(qr.isDark(r,c))x.fillRect(ox+c*cell,oy+r*cell,cell,cell);}}
   if(moldura){
     x.textAlign='center';x.fillStyle='#35322E';x.font='600 54px "DM Sans", sans-serif';
-    x.fillText((lqDest(_lqQr.q)||{}).legenda||'Fa\u00e7a o quiz e descubra seu perfil',W/2,oy+real+95);
+    x.fillText((lqDest(_lqQr.q)||{}).legenda||'Fa\u00e7a o quiz e descubra seu perfil',W/2,oy+real+95,W-160);
     x.fillStyle='#6E8B63';x.font='500 34px "DM Sans", sans-serif';
     x.fillText('Aponte a câmera do celular',W/2,oy+real+150);
   }
