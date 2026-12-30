@@ -8282,7 +8282,7 @@ function lqHtmlLista(){
     var resNome=q&&l.resultado_perfil?(l.resultado_perfil.split('+').map(function(x){return q.perfis[x]||x;}).join(' + ')):'';
     if(q&&q.tipo==='whatsapp'){res='Agendamento';resNome='Quer agendar consulta';}
     var wa=l.whatsapp?'https://wa.me/'+encodeURIComponent(l.whatsapp):'';
-    var stSel='<select onchange="lqStatus(\''+l.id+'\',this.value)" style="padding:5px 8px;border:1.5px solid '+(LQ_STATUS_COR[l.status]||'var(--border)')+';border-radius:6px;font-size:12px;font-family:var(--font);background:#fff">';
+    var stSel='<select onchange="lqStatus(\''+l.id+'\',this.value)" style="padding:5px 8px;border:2px solid '+(LQ_STATUS_COR[l.status]||'var(--border)')+';border-radius:6px;font-size:12px;font-family:var(--font);'+(l.status==='convertido'?'background:#10b981;color:#fff;font-weight:700':'background:#fff')+'">';
     Object.keys(LQ_STATUS).forEach(function(k){stSel+='<option value="'+k+'"'+(k===l.status?' selected':'')+'>'+LQ_STATUS[k]+'</option>';});
     stSel+='</select>';
     h+='<tr>';
