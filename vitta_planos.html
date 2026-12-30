@@ -8128,6 +8128,7 @@ async function lqCarregar(){
     var r=await lqSb().from('leads_quiz_qrcode').select('*').order('criado_em',{ascending:false}).limit(5000);
     if(r.error)throw r.error;
     _lqData=r.data||[];
+    _lqData.forEach(function(l){if(l.origem==='desincha_teste'){l.perfil_divulgacao='drjosecarlos';if(!l.publicacao)l.publicacao='teste_desincha';}});
   }catch(e){_lqData=[];toast('Erro ao carregar leads: '+e.message,'error');}
   await lqCarregarLinks();
   lqBuild();
