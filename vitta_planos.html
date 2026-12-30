@@ -8285,6 +8285,7 @@ function lqHtmlLista(){
     h+='<td style="'+td+'">'+stSel+'</td>';
     h+='<td style="'+td+';white-space:nowrap"><button class="btn btn-sm" style="border:1px solid var(--border);background:#fff" onclick="lqVer(\''+l.id+'\')">Ver</button> ';
     if(!l.lead_crm_id)h+='<button class="btn btn-sm" style="border:1px solid var(--border);background:#fff" onclick="lqEnviarCrm(\''+l.id+'\')">Enviar ao CRM</button>';
+    h+=' <button class="btn btn-sm" style="border:1px solid #fecaca;background:#fff;color:#dc2626" onclick="lqExcluir(\''+l.id+'\')">Excluir</button>';
     h+='</td></tr>';
   });
   h+='</table></div>';
@@ -8365,6 +8366,17 @@ async function lqEnviarCrm(id){
     l.lead_crm_id=crmId;if(l.status==='novo')l.status='contatado';
     toast('Lead enviado ao CRM Leads','success');lqBuild();
   }catch(e){toast('Erro ao enviar ao CRM: '+e.message,'error');}
+}
+
+async function lqExcluir(id){
+  var l=_lqData.find(function(x){return x.id===id;});if(!l)return;
+  if(!confirm('Excluir o lead "'+(l.nome||l.email||'')+'" desta lista? Não dá para desfazer.'))return;
+  try{
+    var r=await lqSb().from('leads_quiz_qrcode').delete().eq('id',id);
+    if(r.error)throw r.error;
+    _lqData=_lqData.filter(function(x){return x.id!==id;});
+    toast('Lead excluído','success');lqBuild();
+  }catch(e){toast('Erro ao excluir: '+e.message,'error');}
 }
 
 function lqExportCsv(){
