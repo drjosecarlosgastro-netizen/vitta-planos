@@ -184,6 +184,34 @@ html,body{height:100%;background:var(--bg);font-family:var(--font);color:var(--t
   #laudo-print-page{box-shadow:none!important;margin:0!important;padding:10mm 14mm!important;max-width:none!important;width:100%!important}
   @page{size:A4 portrait;margin:0}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ===== Celular (30/12/2026): acompanhar pelo telefone ===== */
+@media (max-width:768px){
+  html,body{font-size:14px}
+  .topbar{padding:0 12px;min-height:50px;flex-wrap:wrap}
+  .topbar-logo{font-size:16px}
+  .topbar-user{display:none}
+  .navtabs{top:50px}
+  .ntab{padding:11px 12px;font-size:12px}
+  #ntab-leads-ebook{order:-2;color:#fff;font-weight:700}
+  #ntab-leads{order:-1}
+  .content{padding:10px;padding-bottom:32px}
+  #main-content{padding:12px!important;max-width:100%!important}
+  .card{padding:12px;border-radius:10px}
+  .dash-grid,.resumo-mini,.trhe-stat-grid{grid-template-columns:repeat(2,1fr)}
+  .dash-grid-2,.grid-2{grid-template-columns:1fr}
+  .grid-3,.grid-4{grid-template-columns:repeat(2,1fr)}
+  .dash-card{padding:14px}
+  .dash-card-num{font-size:26px}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+  select,input,textarea{font-size:16px!important}
+  .btn{padding:10px 14px}
+  .btn-sm{padding:8px 12px;font-size:12px}
+  .modal{max-width:100%;max-height:96vh;padding:16px 14px 28px}
+  .patient-row{padding:12px}
+  .section-header{flex-wrap:wrap;gap:8px}
+  #toast{white-space:normal;text-align:center;max-width:92vw}
+}
 </style>
 </head>
 <body>
