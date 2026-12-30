@@ -8138,6 +8138,7 @@ function lqFiltrados(){
   if(_lqF.periodo!=='tudo'){desde=new Date();desde.setHours(0,0,0,0);desde.setDate(desde.getDate()-(parseInt(_lqF.periodo,10)-1));}
   var b=_lqF.busca.toLowerCase();
   return _lqData.filter(function(l){
+    if(l.origem==='desincha_funil')return false;
     if(desde&&new Date(l.criado_em)<desde)return false;
     if(_lqF.origem&&lqChaveLead(l)!==_lqF.origem)return false;
     if(_lqF.perfil&&(l.perfil_divulgacao||'')!==_lqF.perfil)return false;
@@ -8165,11 +8166,45 @@ function lqBuild(){
   h+='<div style="display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px">';
   h+='<button onclick="_lqAba=\'lista\';lqBuild()" style="'+tabSt+(_lqAba==='lista'?'var(--tidal);color:var(--text)':'transparent;color:var(--text-muted)')+'">Leads</button>';
   h+='<button onclick="_lqAba=\'qr\';lqBuild()" style="'+tabSt+(_lqAba==='qr'?'var(--tidal);color:var(--text)':'transparent;color:var(--text-muted)')+'">Gerar QR code / link</button>';
+  h+='<button onclick="_lqAba=\'funil\';lqBuild()" style="'+tabSt+(_lqAba==='funil'?'var(--tidal);color:var(--text)':'transparent;color:var(--text-muted)')+'">Funil Desincha</button>';
   h+='</div>';
-  h+=_lqAba==='qr'?lqHtmlQr():lqHtmlLista();
+  h+=_lqAba==='qr'?lqHtmlQr():(_lqAba==='funil'?lqHtmlFunil():lqHtmlLista());
   h+='</div>';
   c.innerHTML=h;
   if(_lqAba==='qr')lqAtualizarQr();
+}
+
+var _lqFunilPeriodo='hoje',_lqFunilCanal='';
+function lqHtmlFunil(){
+  var etapas=[['abertura','Abriram o teste'],['inicio','Começaram'],['pergunta_1','Pergunta 1'],['pergunta_2','Pergunta 2'],['pergunta_3','Pergunta 3'],['pergunta_4','Pergunta 4'],['pergunta_5','Pergunta 5'],['pergunta_6','Pergunta 6'],['pergunta_7','Pergunta 7'],['pergunta_8','Pergunta 8'],['pergunta_9','Pergunta 9'],['pergunta_10','Pergunta 10'],['pergunta_11','Pergunta 11'],['captura','Chegaram na captura'],['lead_enviado','Viraram lead'],['resultado','Viram o resultado'],['clique_checkout','Clicaram no checkout']];
+  var hoje=new Date();hoje.setHours(0,0,0,0);
+  var ev=_lqData.filter(function(l){return l.origem==='desincha_funil'&&l.canal!=='teste-medicao';});
+  if(_lqFunilPeriodo==='hoje')ev=ev.filter(function(l){return new Date(l.criado_em)>=hoje;});
+  var canais={};ev.forEach(function(l){canais[l.canal||'direto']=1;});
+  if(_lqFunilCanal)ev=ev.filter(function(l){return (l.canal||'direto')===_lqFunilCanal;});
+  var cont={};ev.forEach(function(l){cont[l.resultado_perfil]=(cont[l.resultado_perfil]||0)+1;});
+  var base=cont['abertura']||0,ant=null,pior=null,piorPct=101;
+  var sel='padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;font-family:var(--font);background:#fff';
+  var h='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">';
+  h+='<select style="'+sel+'" onchange="_lqFunilPeriodo=this.value;lqBuild()"><option value="hoje"'+(_lqFunilPeriodo==='hoje'?' selected':'')+'>Hoje</option><option value="tudo"'+(_lqFunilPeriodo==='tudo'?' selected':'')+'>Desde o início</option></select>';
+  h+='<select style="'+sel+'" onchange="_lqFunilCanal=this.value;lqBuild()"><option value="">Todos os canais</option>';
+  Object.keys(canais).sort().forEach(function(c){h+='<option value="'+lqEsc(c)+'"'+(_lqFunilCanal===c?' selected':'')+'>'+lqEsc(lqCanalNome(c))+'</option>';});
+  h+='</select></div>';
+  if(!base){h+='<div class="card" style="margin:0;font-size:13px;color:var(--text-muted)">Ainda sem eventos do funil neste período. Assim que alguém abrir o teste, as etapas aparecem aqui.</div>';return h;}
+  h+='<div class="card" style="margin:0;padding:16px">';
+  etapas.forEach(function(e){
+    var n=cont[e[0]]||0,pctBase=Math.round(n/base*100),pctAnt=ant===null?100:(ant?Math.round(n/ant*100):0);
+    if(ant!==null&&ant>0&&pctAnt<piorPct){piorPct=pctAnt;pior=e[1];}
+    var larg=Math.max(pctBase,1);
+    h+='<div style="display:flex;align-items:center;gap:10px;margin-bottom:7px;font-size:12px">';
+    h+='<div style="width:150px;flex-shrink:0;font-weight:600">'+e[1]+'</div>';
+    h+='<div style="flex:1;background:var(--border-light);border-radius:6px;height:20px;overflow:hidden"><div style="width:'+larg+'%;height:100%;background:var(--tidal);border-radius:6px"></div></div>';
+    h+='<div style="width:118px;flex-shrink:0;text-align:right"><b>'+n+'</b> · '+pctBase+'%'+(ant!==null?' · <span style="color:var(--text-muted)">'+pctAnt+'% da anterior</span>':'')+'</div></div>';
+    ant=n;
+  });
+  h+='</div>';
+  if(pior)h+='<div style="margin-top:12px;font-size:13px">Maior abandono: <b>'+lqEsc(pior)+'</b> — só '+piorPct+'% de quem estava na etapa anterior chegou nela.</div>';
+  return h;
 }
 
 function lqSel(id,campo,opcoes,valor){
