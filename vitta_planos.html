@@ -8067,7 +8067,7 @@ var LQ_PERFIS={jc:{id:'drjosecarlos',nome:'Dr. José Carlos'},bruna:{id:'drabrun
 var LQ_CANAIS=[['qr_ebook','QR code no e-book'],['curso','Material do curso'],['bio','Link da bio'],['story','Story'],['post','Post / legenda'],['whatsapp','WhatsApp'],['direct','Direct'],['manychat','ManyChat (Instagram)'],['bio-instagram','Bio do Instagram'],['youtube','YouTube'],['tiktok','TikTok'],['grupo-app','Grupo do app (WhatsApp)']];
 var LQ_STATUS={novo:'Novo',contatado:'Contatado',convertido:'Convertido',descartado:'Descartado'};
 var LQ_STATUS_COR={novo:'#3b82f6',contatado:'#f59e0b',convertido:'#10b981',descartado:'#9ca3af'};
-var _lqClient=null,_lqData=[],_lqUser=null,_lqAba='lista';
+var _lqClient=null,_lqData=[],_lqVendas=[],_lqUser=null,_lqAba='lista';
 var _lqF={periodo:'30',origem:'',perfil:'',pub:'',canal:'',status:'',busca:''};
 
 function lqSb(){
@@ -8130,6 +8130,7 @@ async function lqCarregar(){
     _lqData=r.data||[];
     _lqData.forEach(function(l){if(l.origem==='desincha_teste'){l.perfil_divulgacao='drjosecarlos';if(!l.publicacao)l.publicacao='teste_desincha';}});
   }catch(e){_lqData=[];toast('Erro ao carregar leads: '+e.message,'error');}
+  try{var rv=await lqSb().from('vendas_onprofit').select('*').order('criado_em',{ascending:false}).limit(5000);_lqVendas=rv.error?[]:(rv.data||[]);}catch(e){_lqVendas=[];}
   await lqCarregarLinks();
   lqBuild();
 }
@@ -8177,13 +8178,18 @@ function lqBuild(){
 
 var _lqFunilPeriodo='hoje',_lqFunilCanal='';
 function lqHtmlFunil(){
-  var etapas=[['abertura','Abriram o teste'],['inicio','Começaram'],['pergunta_1','Pergunta 1'],['pergunta_2','Pergunta 2'],['pergunta_3','Pergunta 3'],['pergunta_4','Pergunta 4'],['pergunta_5','Pergunta 5'],['pergunta_6','Pergunta 6'],['pergunta_7','Pergunta 7'],['pergunta_8','Pergunta 8'],['pergunta_9','Pergunta 9'],['pergunta_10','Pergunta 10'],['pergunta_11','Pergunta 11'],['captura','Chegaram na captura'],['lead_enviado','Viraram lead'],['resultado','Viram o resultado'],['clique_checkout','Clicaram no checkout']];
+  var etapas=[['abertura','Abriram o teste'],['inicio','Começaram'],['pergunta_1','Pergunta 1'],['pergunta_2','Pergunta 2'],['pergunta_3','Pergunta 3'],['pausa_1','Pausa 1 (intestino)'],['pergunta_4','Pergunta 4'],['pergunta_5','Pergunta 5'],['pergunta_6','Pergunta 6'],['pausa_2','Pausa 2 (hormônio)'],['pergunta_7','Pergunta 7'],['pergunta_8','Pergunta 8'],['pergunta_9','Pergunta 9'],['pausa_3','Pausa 3 (rotina)'],['pergunta_10','Pergunta 10'],['pergunta_11','Pergunta 11'],['captura','Chegaram na captura'],['lead_enviado','Viraram lead'],['resultado','Viram o resultado'],['clique_checkout','Clicaram no checkout'],['compraram','Compraram (OnProfit)']];
   var hoje=new Date();hoje.setHours(0,0,0,0);
   var ev=_lqData.filter(function(l){return l.origem==='desincha_funil'&&l.canal!=='teste-medicao';});
   if(_lqFunilPeriodo==='hoje')ev=ev.filter(function(l){return new Date(l.criado_em)>=hoje;});
   var canais={};ev.forEach(function(l){canais[l.canal||'direto']=1;});
   if(_lqFunilCanal)ev=ev.filter(function(l){return (l.canal||'direto')===_lqFunilCanal;});
   var cont={};ev.forEach(function(l){cont[l.resultado_perfil]=(cont[l.resultado_perfil]||0)+1;});
+  var vendas=(_lqVendas||[]).filter(function(v){return ['PAID','APPROVED','MANUALLY_AUTHORIZED'].indexOf((v.status||'').toUpperCase())>-1;});
+  if(_lqFunilPeriodo==='hoje')vendas=vendas.filter(function(v){return new Date(v.pago_em||v.criado_em)>=hoje;});
+  if(_lqFunilCanal)vendas=vendas.filter(function(v){return (v.canal||'direto')===_lqFunilCanal;});
+  cont['compraram']=vendas.length;
+  var receita=vendas.reduce(function(a,v){return a+(v.valor_centavos||0);},0)/100;
   var base=cont['abertura']||0,ant=null,pior=null,piorPct=101;
   var sel='padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;font-family:var(--font);background:#fff';
   var h='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">';
@@ -8204,6 +8210,8 @@ function lqHtmlFunil(){
     ant=n;
   });
   h+='</div>';
+  var leadsN=cont['lead_enviado']||0,cliquesN=cont['clique_checkout']||0;
+  h+='<div style="margin-top:12px;font-size:13px">Vendas: <b>'+vendas.length+'</b> · Receita: <b>R$ '+receita.toFixed(2).replace('.',',')+'</b>'+(leadsN?' · Conversão lead \u2192 venda: <b>'+Math.round(vendas.length/leadsN*100)+'%</b>':'')+(cliquesN?' · Checkout \u2192 venda: <b>'+Math.round(vendas.length/cliquesN*100)+'%</b>':'')+'</div>';
   if(pior)h+='<div style="margin-top:12px;font-size:13px">Maior abandono: <b>'+lqEsc(pior)+'</b> — só '+piorPct+'% de quem estava na etapa anterior chegou nela.</div>';
   return h;
 }
