@@ -8032,10 +8032,11 @@ document.getElementById('pwa-manifest').href=URL.createObjectURL(new Blob([JSON.
 var LQ_QUIZ_URL='https://drjosecarlosgastro-netizen.github.io/vitta-planos/quiz.html';
 var LQ_QUIZZES={
   agendar:{origem:'curso_agendamento',nome:'Curso \u2192 WhatsApp da secret\u00e1ria (agendar consulta)',tipo:'whatsapp',url:'https://drjosecarlosgastro-netizen.github.io/vitta-planos/agendar.html',legenda:'Agende sua consulta pelo WhatsApp',canalPadrao:'curso',pubPadrao:'curso-v1',perfis:{}},
-  estufamento:{origem:'ebook_estufamento',nome:'Por Que Minha Barriga Estufa?',legenda:'Fa\u00e7a o quiz e descubra seu perfil',canalPadrao:'qr_ebook',pubPadrao:'ebook-v1',perfis:{A:'Fermentativo (FODMAP)',B:'Baixa Acidez / Enzim\u00e1tico',C:'Hormonal',D:'Eixo Intestino-C\u00e9rebro',E:'Motilidade Lenta'}}
+  estufamento:{origem:'ebook_estufamento',nome:'Por Que Minha Barriga Estufa?',legenda:'Fa\u00e7a o quiz e descubra seu perfil',canalPadrao:'qr_ebook',pubPadrao:'ebook-v1',perfis:{A:'Fermentativo (FODMAP)',B:'Baixa Acidez / Enzim\u00e1tico',C:'Hormonal',D:'Eixo Intestino-C\u00e9rebro',E:'Motilidade Lenta'}},
+  desincha:{origem:'desincha_teste',nome:'Desafio Desincha \u2014 Teste intestino x horm\u00f4nio',legenda:'Fa\u00e7a o teste e descubra suas notas',canalPadrao:'direct',pubPadrao:'desincha-v1',perfis:{}}
 };
 var LQ_PERFIS={jc:{id:'drjosecarlos',nome:'Dr. José Carlos'},bruna:{id:'drabruna',nome:'Dra. Bruna'}};
-var LQ_CANAIS=[['qr_ebook','QR code no e-book'],['curso','Material do curso'],['bio','Link da bio'],['story','Story'],['post','Post / legenda'],['whatsapp','WhatsApp'],['direct','Direct']];
+var LQ_CANAIS=[['qr_ebook','QR code no e-book'],['curso','Material do curso'],['bio','Link da bio'],['story','Story'],['post','Post / legenda'],['whatsapp','WhatsApp'],['direct','Direct'],['manychat','ManyChat (Instagram)'],['bio-instagram','Bio do Instagram'],['youtube','YouTube'],['tiktok','TikTok'],['grupo-app','Grupo do app (WhatsApp)']];
 var LQ_STATUS={novo:'Novo',contatado:'Contatado',convertido:'Convertido',descartado:'Descartado'};
 var LQ_STATUS_COR={novo:'#3b82f6',contatado:'#f59e0b',convertido:'#10b981',descartado:'#9ca3af'};
 var _lqClient=null,_lqData=[],_lqUser=null,_lqAba='lista';
